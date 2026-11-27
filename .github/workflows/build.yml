@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '17'
-      - name: Patch API keys, Name and Disable Firebase Check
+      - name: Patch API keys, Name and Disable All Checks
         run: |
           # 1. Вписываем API ID и HASH
           sed -i 's/public static final int APP_ID = .*/public static final int APP_ID = 20907158;/' TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
@@ -24,9 +24,11 @@ jobs:
           # 3. Меняем название
           sed -i 's/<string name="AppName">.*<\/string>/<string name="AppName">Oreogram<\/string>/' TMessagesProj/src/main/res/values/strings.xml
           
-          # 4. УДАЛЯЕМ Firebase плагин и конфиг ВО ВСЕХ модулях, чтобы Gradle не проверял пакет
+          # 4. УДАЛЯЕМ Firebase и Huawei плагины/конфиги во ВСЕХ модулях
           find . -name "build.gradle" -exec sed -i '/com.google.gms.google-services/d' {} +
+          find . -name "build.gradle" -exec sed -i '/com.huawei.agconnect/d' {} +
           find . -name "google-services.json" -delete
+          find . -name "agconnect-services.json" -delete
           
       - name: Build APK (Release)
         run: |
