@@ -12,16 +12,21 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '17'
-      - name: Patch API keys and Name
+      - name: Patch API keys, Name and Disable Firebase Check
         run: |
+          # 1. Вписываем API ID и HASH
           sed -i 's/public static final int APP_ID = .*/public static final int APP_ID = 20907158;/' TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
           sed -i 's/public static final String APP_HASH = .*/public static final String APP_HASH = "907e52dd3aeac6b90a180f1a33c31b59";/' TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
           
-          # Меняем applicationId ВО ВСЕХ build.gradle файлах (решает проблему с установкой)
+          # 2. Меняем applicationId во всех файлах сборки
           find . -name "build.gradle" -exec sed -i 's/applicationId .*/applicationId "com.tgshaffa.oreogram"/' {} +
           
-          # Меняем название
+          # 3. Меняем название
           sed -i 's/<string name="AppName">.*<\/string>/<string name="AppName">Oreogram<\/string>/' TMessagesProj/src/main/res/values/strings.xml
+          
+          # 4. УДАЛЯЕМ Firebase плагин и конфиг, чтобы Gradle не проверял пакет
+          sed -i '/com.google.gms.google-services/d' TMessagesProj_App/build.gradle
+          rm -f TMessagesProj_App/google-services.json
           
       - name: Build APK (Release)
         run: |
