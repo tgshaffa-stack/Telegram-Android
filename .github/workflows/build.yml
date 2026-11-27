@@ -1,0 +1,34 @@
+name: Build Oreogram APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: Patch API keys and Name
+        run: |
+          # Вписываем API ID и HASH
+          sed -i 's/public static final int APP_ID = .*/public static final int APP_ID = 20907158;/' TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i 's/public static final String APP_HASH = .*/public static final String APP_HASH = "907e52dd3aeac6b90a180f1a33c31b59";/' TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          
+          # Меняем applicationId (чтобы ставилось рядом с обычным ТГ)
+          sed -i 's/applicationId .*/applicationId "com.tgshaffa.oreogram"/' TMessagesProj/build.gradle
+          
+          # Меняем название на Oreogram
+          sed -i 's/<string name="AppName">.*<\/string>/<string name="AppName">Oreogram<\/string>/' TMessagesProj/src/main/res/values/strings.xml
+          
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oreogram-Debug-APK
+          path: TMessagesProj/build/outputs/apk/debug/*.apk
