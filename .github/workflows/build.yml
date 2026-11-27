@@ -24,9 +24,9 @@ jobs:
           # 3. Меняем название
           sed -i 's/<string name="AppName">.*<\/string>/<string name="AppName">Oreogram<\/string>/' TMessagesProj/src/main/res/values/strings.xml
           
-          # 4. УДАЛЯЕМ Firebase плагин и конфиг, чтобы Gradle не проверял пакет
-          sed -i '/com.google.gms.google-services/d' TMessagesProj_App/build.gradle
-          rm -f TMessagesProj_App/google-services.json
+          # 4. УДАЛЯЕМ Firebase плагин и конфиг ВО ВСЕХ модулях, чтобы Gradle не проверял пакет
+          find . -name "build.gradle" -exec sed -i '/com.google.gms.google-services/d' {} +
+          find . -name "google-services.json" -delete
           
       - name: Build APK (Release)
         run: |
