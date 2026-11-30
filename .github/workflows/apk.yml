@@ -1,0 +1,24 @@
+name: Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build docker image
+        run: docker build -t tgandroid .
+
+      - name: Build APK
+        run: docker run --rm -v "$PWD":/home/source tgandroid
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            TMessagesProj/build/outputs/apk/**/*.apk
+            TMessagesProj/build/outputs/bundle/**/*.aab
