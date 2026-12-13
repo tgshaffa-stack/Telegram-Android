@@ -111,7 +111,11 @@ def main(argv=None):
     ], "ConnectionsManager.cpp (DC address/port)")
 
     patch_file(tgnet / "Datacenter.cpp", [
-        sub_required(r"return 20443;", f"return {args.port};", "fallback port"),
+        # Idempotent: match whatever port is currently there (20443 upstream,
+        # or our port on re-runs against an already-patched tree). The
+        # addresses->empty() context pins it to getCurrentPort's fallback.
+        sub_required(r"(if \(addresses->empty\(\)\) \{\s*\n\s*return )\d+",
+                     rf"\g<1>{args.port}", "fallback port"),
         rsa("Datacenter.cpp"),
     ], "Datacenter.cpp")
 
