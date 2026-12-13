@@ -139,6 +139,32 @@ def main(argv=None):
             sub_required(r"^APP_PACKAGE=.*$", f"APP_PACKAGE={args.package}", "APP_PACKAGE"),
         ], "gradle.properties")
 
+        # google-services plugin validates package_name against applicationId
+        # (APP_PACKAGE + ".web" suffix for the standalone variant). Remap every
+        # client package_name by suffix (.web/.beta/plain) so dummy or real
+        # google-services.json keeps working after a package rename. Idempotent.
+        def remap_google_services(text, path_label):
+            def repl(m):
+                current = m.group(2)
+                if current.endswith(".web"):
+                    new = args.package + ".web"
+                elif current.endswith(".beta"):
+                    new = args.package + ".beta"
+                else:
+                    new = args.package
+                return f'{m.group(1)}"{new}"'
+            new_text, n = re.subn(r'("package_name":\s*)"([^"]+)"', repl, text)
+            if n == 0:
+                raise SystemExit(f"patch_android: no package_name in {path_label}")
+            print(f"  {path_label}: {n} package_name(s) remapped")
+            return new_text
+
+        for gs_rel in ("TMessagesProj_AppStandalone/google-services.json",
+                       "TMessagesProj/google-services.json"):
+            gs_path = root / gs_rel
+            if gs_path.exists():
+                patch_file(gs_path, [lambda t, lbl=gs_rel: remap_google_services(t, lbl)], gs_rel)
+
     if args.app_name:
         strings = root / "TMessagesProj/src/main/res/values/strings.xml"
         escaped = args.app_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
