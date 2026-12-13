@@ -1,0 +1,118 @@
+name: Build MyGram APK
+
+# Manual build: Actions -> Build MyGram APK -> Run workflow.
+# Server address/port/package/name come from the dispatch inputs (defaults below).
+# RSA public key + patch tools live in mygram-tools/ in this repo.
+# Optional secrets (Settings -> Secrets and variables -> Actions):
+#   TG_API_ID, TG_API_HASH            - own api_id/api_hash from core.telegram.org (BuildVars.java)
+#   KEYSTORE_BASE64                   - base64 of your release.keystore (if unset, the repo's
+#                                       dummy reproducible-build keystore is used: APK installs
+#                                       and runs, but do NOT ship it as an updateable release)
+#   RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD - keystore credentials
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_ip:
+        description: "gramsrv advertise IP baked into the client (DC address)"
+        required: true
+        default: "103.121.48.73"
+      server_port:
+        description: "MTProto port baked into the client"
+        required: true
+        default: "2398"
+      package_name:
+        description: "applicationId base (APP_PACKAGE). Changing after first release breaks updates!"
+        required: true
+        default: "com.mygram.messenger"
+      app_name:
+        description: "Display app name"
+        required: true
+        default: "MyGram"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
+        uses: android-actions/setup-android@v3
+      - name: Install SDK components
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+                     "ndk;27.2.12479018" "cmake;3.22.1"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Patch client to our server (IP/port/RSA/fingerprint/branding)
+        env:
+          SERVER_IP: ${{ inputs.server_ip }}
+          SERVER_PORT: ${{ inputs.server_port }}
+          PACKAGE_NAME: ${{ inputs.package_name }}
+          APP_NAME: ${{ inputs.app_name }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          set -euo pipefail
+          ARGS=(--root . --ip "$SERVER_IP" --port "$SERVER_PORT"
+                --pubkey mygram-tools/server-rsa-pub.pem
+                --package "$PACKAGE_NAME" --app-name "$APP_NAME")
+          if [ -n "${TG_API_ID}" ]; then ARGS+=(--api-id "$TG_API_ID"); fi
+          if [ -n "${TG_API_HASH}" ]; then ARGS+=(--api-hash "$TG_API_HASH"); fi
+          python3 mygram-tools/patch_android.py "${ARGS[@]}"
+          git diff --stat
+
+      - name: Install release keystore (if secret provided)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/release.keystore
+            python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("gradle.properties")
+          vals = {
+              "RELEASE_STORE_PASSWORD": os.environ.get("RELEASE_STORE_PASSWORD", ""),
+              "RELEASE_KEY_ALIAS": os.environ.get("RELEASE_KEY_ALIAS", ""),
+              "RELEASE_KEY_PASSWORD": os.environ.get("RELEASE_KEY_PASSWORD", ""),
+          }
+          lines = p.read_text().splitlines()
+          out = []
+          for line in lines:
+              key = line.split("=", 1)[0] if "=" in line else ""
+              out.append(f"{key}={vals[key]}" if key in vals and vals[key] else line)
+          p.write_text("\n".join(out) + "\n")
+          PY
+            echo "Custom release keystore installed."
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set - building with the repo dummy keystore. Fine for testing, not for shipped updates."
+          fi
+          # GitHub-hosted runners have less RAM than a workstation; the repo default is -Xmx8g.
+          sed -i 's/-Xmx8g/-Xmx4g/' gradle.properties
+
+      - name: Build standalone APK (afat / standalone)
+        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --max-workers=2 --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mygram-${{ inputs.server_ip }}-${{ github.run_number }}
+          path: TMessagesProj_AppStandalone/build/outputs/apk/**/app.apk
+          if-no-files-found: error
+          retention-days: 30

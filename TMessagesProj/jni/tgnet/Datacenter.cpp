@@ -284,7 +284,7 @@ int32_t Datacenter::getCurrentPort(uint32_t flags) {
         }
     }
     if (addresses->empty()) {
-        return 20443;
+        return 2398;
     }
 
     if ((flags & TcpAddressFlagStatic) != 0) {
@@ -1510,13 +1510,13 @@ TL_help_configSimple *Datacenter::decodeSimpleConfig(NativeByteBuffer *buffer) {
 
     static std::string public_key =
             "-----BEGIN RSA PUBLIC KEY-----\n"
-                                                     "MIIBCgKCAQEAu+3tvscWDAlEvVylTeMr5FpU2AjgqzoQHPjzp69r0YAtq0a8rX0M\n"
-                                                     "Ue78F/FRAqBaEbZW6WBzF3AjOlNYpOtvvwGhl9rGCgziunbd9nwcKJBMDWS9O7Mz\n"
-                                                     "/8xjz/swIB4V56XcjOhrjUHJ/GniFKoum00xeEcYnr5xnLesvpVMq97Ga6b+xt3H\n"
-                                                     "RftHY/Zy1dG5zs8upuiAOlEiKilhu1IthfMjFG3NF6TiGrO9YU3YixFbJy67jtHk\n"
-                                                     "v5FarscM2fC5iWQ2eP1y6jXR64sGU3QjncvozYOePrH9jGcnmzUmj42x/H28IjJQ\n"
-                                                     "9EjEc22sPOuauK0IF2QiCGh+TfsKCK189wIDAQAB\n"
-                                                     "-----END RSA PUBLIC KEY-----"
+            "MIIBCgKCAQEA3ZXShnOA+I3HXTtfu2ZbGIHCEXFNZs5ImRjKtlVA6ZaAW+OPdYY+\n"
+            "Hkc3xKTaIkp27cyVW5XVzTUIjiFWNkU6o1EaeOZgapkZWin55ebMKUZlcRtnzS1j\n"
+            "K/o9876YX5dqrPDHdQAOV8jzxXpCKYUAOENi2VqeQJOS6dsYcNpCJ/O4nBQjTMcg\n"
+            "RHxgtFpQqyO4kpRkXKTx3LG4yROsZ90z/wmarbkBnM5RdcfRJPDVL03pOnJKHs4S\n"
+            "lTJtTcekVt4AqhG/a04l/1UNlK+m+xcyWxMvIuhdzsPgrqTXc6eZXQ1zULWBO4qy\n"
+            "mKHThygYEsVMtnp7l0KH4zrmUPpZ9YOm9wIDAQAB\n"
+            "-----END RSA PUBLIC KEY-----"
                                                      ;
 
     BIO *keyBio = BIO_new(BIO_s_mem());
