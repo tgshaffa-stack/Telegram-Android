@@ -48,13 +48,17 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Set up Android SDK (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
-        uses: android-actions/setup-android@v3
-      - name: Install SDK components
+      # NOTE: do not use android-actions/setup-android here - its default package
+      # list contains the removed legacy "tools" package and fails. The ubuntu
+      # runner image already ships the SDK at $ANDROID_SDK_ROOT (cmdline-tools 20).
+      - name: Install SDK components (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
         run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" \
                      "ndk;27.2.12479018" "cmake;3.22.1"
-          yes | sdkmanager --licenses >/dev/null || true
 
       - name: Patch client to our server (IP/port/RSA/fingerprint/branding)
         env:
